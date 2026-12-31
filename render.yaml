@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: cinesignal
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python scripts/setup_models.py
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: OMNIX_API_KEY
+        sync: false
+      - key: OMNIX_BASE_URL
+        value: https://omnix.acciojob.com/api/agents/v1
+      - key: OMNIX_AGENT_ID
+        value: agent_fcy1ETtw1h6tr1fqTdtrr
+      - key: REQUIRE_APP_PASSWORD
+        value: "true"
+      - key: APP_PASSWORD
+        sync: false
+      - key: CINESIGNAL_PUBLIC_DEMO
+        value: "1"

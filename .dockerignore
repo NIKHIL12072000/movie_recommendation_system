@@ -1,0 +1,10 @@
+.env
+.env.*
+.preview*
+.venv
+.cache
+.git
+data/local
+__pycache__
+*.pyc
+*.log

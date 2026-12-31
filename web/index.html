@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#0c1019">
+ <title>CineSignal — Voice movie discovery</title>
+ <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+ <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5 12 7-12 7z"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6L9 15M19 14v5H5V5h5"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 11h12M4 16h8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18m8-18v18M3 8h5m-5 8h5m8-8h5m-5 8h5"/></symbol>
+ </svg>
+ <header class="topbar">
+  <div class="top-inner">
+   <a class="brand" href="#discover" aria-label="CineSignal home"><span class="brand-mark"><svg><use href="#i-play"/></svg></span><span>Cine<span class="brand-accent">Signal</span></span></a>
+   <nav aria-label="Main navigation"><a class="nav-link active" href="#discover" id="discoverNav">Discover</a><a class="nav-link" href="#lab" id="labNav">Concept lab</a></nav>
+   <div class="status"><span class="status-dot"></span><span id="systemStatus">Connecting</span></div>
+  </div>
+ </header>
+ <main id="discover" class="shell">
+  <section class="hero">
+   <div class="hero-copy">
+    <div class="eyebrow"><span class="eyebrow-line"></span> VOICE-POWERED DISCOVERY</div>
+    <h1>Find your <em>next watch.</em></h1>
+    <p>Describe a mood, a genre, or a story. Discover movies and TV shows with voice and semantic search.</p>
+   </div>
+   <img class="reel" src="/reel.svg" alt="" aria-hidden="true">
+  </section>
+  <div class="workspace">
+   <div class="discovery">
+    <section class="panel request-panel" aria-labelledby="requestTitle">
+     <div class="section-head"><div class="heading-group"><span class="step-icon amber"><svg><use href="#i-mic"/></svg></span><div><div class="kicker">STEP 01</div><h2 id="requestTitle">Describe your watch</h2></div></div><span class="subtle-label">Voice or text</span></div>
+     <form id="queryForm">
+      <label class="sr-only" for="query">Your viewing request</label>
+      <div class="input-wrap"><textarea id="query" maxlength="500" rows="2" placeholder="Describe what you want to watch…">Light action thriller that is recent, not old.</textarea><span class="input-icon"><svg><use href="#i-text"/></svg></span></div>
+      <div class="form-actions">
+       <button type="button" class="voice-btn" id="voiceBtn"><svg><use href="#i-mic"/></svg><span>Use microphone</span></button>
+       <button type="submit" class="primary" id="searchBtn">Find recommendations <svg><use href="#i-arrow"/></svg></button>
+      </div>
+      <div id="inputStatus" class="input-status" role="status"></div>
+     </form>
+     <div class="suggestions"><span>Try a prompt</span><button data-prompt="A feel-good science fiction adventure">Feel-good sci-fi</button><button data-prompt="A funny crime mystery TV series">Crime series</button><button data-prompt="Recent action movies with a light tone">Recent action</button></div>
+    </section>
+    <section class="results-section" aria-labelledby="resultsTitle">
+     <div class="results-head"><div><div class="kicker">STEP 02</div><h2 id="resultsTitle">Recommended for you</h2></div><span class="count" id="resultCount">—</span></div>
+     <div class="result-context" id="resultContext"></div>
+     <div class="catalog-note" id="catalogNote"></div>
+     <div class="results" id="results" aria-live="polite"><div class="empty">Loading the catalog preview…</div></div>
+    </section>
+   </div>
+   <aside class="panel lab-panel" id="lab" aria-labelledby="labTitle">
+    <div class="lab-heading"><span class="step-icon violet"><svg><use href="#i-spark"/></svg></span><div><div class="kicker">INTERACTIVE CONCEPT LAB</div><h2 id="labTitle">Inside the model</h2></div></div>
+    <p class="lab-intro">Explore what happens between your words and the results.</p>
+    <div class="tabs" role="tablist" aria-label="Concept demonstrations">
+     <button role="tab" aria-selected="true" data-tab="pipeline">Pipeline</button>
+     <button role="tab" aria-selected="false" data-tab="vectors">Vectors</button>
+     <button role="tab" aria-selected="false" data-tab="bpe">BPE</button>
+     <button role="tab" aria-selected="false" data-tab="attention">Attention</button>
+     <button role="tab" aria-selected="false" data-tab="gpt">GPT</button>
+     <button role="tab" aria-selected="false" data-tab="api">API</button>
+    </div>
+    <div id="labContent" class="lab-content" role="tabpanel"></div>
+    <div class="lab-foot"><span class="live-dot"></span><span id="labSource">Connected to current request</span></div>
+   </aside>
+  </div>
+ </main>
+ <footer class="shell footer"><span>CineSignal · AI learning project</span><span>Catalog-backed discovery · Interactive model lab</span></footer>
+ <script src="/app.js" defer></script>
+</body>
+</html>

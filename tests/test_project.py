@@ -1,0 +1,40 @@
+import unittest
+import numpy as np
+from app.main import local_intent, search, validate_intent
+from app.embeddings import embed
+from app.lab import bpe_demo, gpt_demo
+
+class ProjectTests(unittest.TestCase):
+    def test_intent_and_filters(self):
+        intent = local_intent("Recent action TV shows without horror")
+        self.assertEqual(intent["type"], "TV series")
+        self.assertIn("Action", intent["genres"])
+        self.assertIn("Horror", intent["exclude_genres"])
+        data = search("Recent action TV shows without horror", intent, "Test")
+        self.assertTrue(all(x["type"] == "TV series" for x in data["results"]))
+        self.assertTrue(all("Horror" not in x["genres"] for x in data["results"]))
+
+    def test_invalid_model_output(self):
+        fallback = local_intent("A comedy movie")
+        self.assertEqual(validate_intent({"type": "invalid"}, fallback), fallback)
+
+    def test_embeddings(self):
+        vectors = embed(["action thriller", "funny comedy"])
+        self.assertEqual(vectors.shape, (2, 384))
+        np.testing.assert_allclose(np.linalg.norm(vectors, axis=1), 1, atol=1e-4)
+
+    def test_bpe(self):
+        demo = bpe_demo("a light action movie")
+        self.assertGreater(len(demo["steps"]), 0)
+        self.assertEqual(len(demo["stages"]), len(demo["steps"]) + 1)
+        self.assertLess(len(demo["tokens"]), demo["bytes"])
+
+    def test_causal_attention(self):
+        demo = gpt_demo("a light action movie")
+        attention = np.array(demo["attention"])
+        self.assertTrue(np.all(np.triu(attention, 1) == 0))
+        np.testing.assert_allclose(attention.sum(axis=1), 1, atol=.003)
+        self.assertGreater(demo["predictions"][0]["probability"], 0)
+
+if __name__ == "__main__":
+    unittest.main()
