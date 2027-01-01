@@ -44,6 +44,8 @@ function renderResults(data) {
   $('#resultCount').textContent = data.results.length + ' results';
   const intent = data.intent;
   const tags = [intent.type === 'Any' ? 'Movies & TV' : intent.type, ...(intent.genres || [])];
+  tags.push(...(intent.language_names || []));
+  if (intent.excluded_language_names?.length) tags.push('No ' + intent.excluded_language_names.join(', '));
   if (intent.tone && intent.tone !== 'Any') tags.push(intent.tone + ' tone');
   if (intent.min_year) tags.push(intent.min_year + '+');
   if (intent.exclude_genres.length) tags.push('No ' + intent.exclude_genres.join(', '));
@@ -53,7 +55,7 @@ function renderResults(data) {
   $('#results').innerHTML = data.results.length ? data.results.map((r,i) =>
     '<article class="result-card">' + artwork(r,i) +
     '<div class="card-body"><div class="card-meta"><span>' + esc(r.type) + '</span><span>' + esc(r.year) + '</span></div>' +
-    '<h3>' + esc(r.title) + '</h3><div class="card-genres">' + r.genres.map(g => '<span class="tag">' + esc(g) + '</span>').join('') + '</div>' +
+    '<h3>' + esc(r.title) + '</h3><div class="card-genres">' + [...r.genres, ...(r.languages || [])].map(g => '<span class="tag">' + esc(g) + '</span>').join('') + '</div>' +
     '<p class="reason">' + esc(r.reason) + '</p></div>' +
     '<div class="card-side"><span class="score">' + Number(r.similarity).toFixed(2) + ' sim.</span>' +
     (r.imdb_id ? '<a class="imdb-link" href="https://www.imdb.com/title/' + esc(r.imdb_id) + '/" target="_blank" rel="noopener noreferrer">IMDb ' + icon('external') + '</a>' : '') +

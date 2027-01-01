@@ -5,6 +5,7 @@ import os
 import re
 import time
 import httpx
+from .languages import label as language_label
 
 # Wikidata genre identifiers. These describe genres, not individual titles.
 GENRE_IDS = {
@@ -27,11 +28,33 @@ _cache = OrderedDict()
 TTL = 300
 
 def build_query(intent):
-    genres = intent["genres"] or list(GENRE_IDS)
+    genres = intent["genres"]
     ids = [qid for genre in genres for qid in GENRE_IDS.get(genre, ())]
     kinds = {"Movie": ("Q11424",), "TV series": ("Q5398426",)}.get(
         intent["type"], ("Q11424", "Q5398426"))
     values = " ".join("wd:" + qid for qid in ids)
+    genre_selection = f"VALUES ?genre {{ {values} }} ?item wdt:P136 ?genre." if ids else ""
+    # ISO codes come from the local language vocabulary, never from raw input.
+    def codes(key):
+        return [c for c in intent.get(key, []) if re.fullmatch(r"[a-z]{3}", c)]
+    requested, excluded = codes("languages"), codes("exclude_languages")
+    def literals(items):
+        return " ".join('"' + code + '"' for code in items)
+    language_selection = ""
+    if requested:
+        language_selection += f"""
+        VALUES ?languageCode {{ {literals(requested)} }}
+        ?language wdt:P220 ?languageCode.
+        ?item (wdt:P364|wdt:P407) ?language.
+        """
+    if excluded:
+        language_selection += f"""
+        FILTER NOT EXISTS {{
+          VALUES ?excludedCode {{ {literals(excluded)} }}
+          ?excludedLanguage wdt:P220 ?excludedCode.
+          ?item (wdt:P364|wdt:P407) ?excludedLanguage.
+        }}
+        """
     kind_values = " ".join("wd:" + qid for qid in kinds)
     min_year = intent.get("min_year")
     lower = f'FILTER(?date >= "{int(min_year):04d}-01-01T00:00:00Z"^^xsd:dateTime)' if min_year else ""
@@ -45,8 +68,9 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 SELECT DISTINCT ?item ?kind ?genre ?label ?description ?date ?imdb WHERE {{
   {{ SELECT DISTINCT ?item ?kind ?genre ?date WHERE {{
     VALUES ?kind {{ {kind_values} }}
-    VALUES ?genre {{ {values} }}
-    ?item wdt:P136 ?genre; wdt:P31 ?kind.
+    ?item wdt:P31 ?kind.
+    {genre_selection}
+    {language_selection}
     {{ ?item wdt:P577 ?date }} UNION {{ ?item wdt:P580 ?date. FILTER(?kind = wd:Q5398426) }}
     FILTER(?date <= "{upper}T23:59:59Z"^^xsd:dateTime)
     {lower}
@@ -77,7 +101,7 @@ def parse_rows(rows):
             found[qid] = {
                 "id": qid, "title": label, "year": year,
                 "type": "Movie" if kind == "Q11424" else "TV series",
-                "genres": [], "description": value("description") or label,
+                "genres": [], "languages": [], "language_codes": [], "description": value("description") or label,
                 "imdb_id": imdb, "source_url": "https://www.wikidata.org/wiki/" + qid,
             }
         item = found[qid]
@@ -115,10 +139,17 @@ async def fetch_catalog(intent):
                     detail_query = f"""
                     PREFIX wd: <http://www.wikidata.org/entity/>
                     PREFIX wdt: <http://www.wikidata.org/prop/direct/>
-                    SELECT DISTINCT ?item ?genre WHERE {{
+                    PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+                    SELECT DISTINCT ?item ?genre ?languageLabel ?languageCode WHERE {{
                       VALUES ?item {{ {titles} }}
-                      VALUES ?genre {{ {genres} }}
-                      ?item wdt:P136 ?genre.
+                      {{
+                        VALUES ?genre {{ {genres} }}
+                        ?item wdt:P136 ?genre.
+                      }} UNION {{
+                        ?item (wdt:P364|wdt:P407) ?language.
+                        OPTIONAL {{ ?language rdfs:label ?languageLabel. FILTER(LANG(?languageLabel) = "en") }}
+                        OPTIONAL {{ ?language wdt:P220 ?languageCode }}
+                      }}
                     }}
                     """
                     details = await client.get(endpoint, params={"query": detail_query, "format": "json"})
@@ -127,9 +158,18 @@ async def fetch_catalog(intent):
                     by_id = {item["id"]: item for item in items}
                     for row in details.json()["results"]["bindings"]:
                         qid = row["item"]["value"].rsplit("/", 1)[-1]
-                        genre = names.get(row["genre"]["value"].rsplit("/", 1)[-1])
+                        if qid not in by_id:
+                            continue
+                        item = by_id[qid]
+                        genre = names.get(row.get("genre", {}).get("value", "").rsplit("/", 1)[-1])
                         if qid in by_id and genre and genre not in by_id[qid]["genres"]:
                             by_id[qid]["genres"].append(genre)
+                        code = row.get("languageCode", {}).get("value", "")
+                        name = row.get("languageLabel", {}).get("value", "") or (language_label(code) if code else "")
+                        if code and code not in item["language_codes"]:
+                            item["language_codes"].append(code)
+                        if name and name not in item["languages"]:
+                            item["languages"].append(name)
                 _cache[key] = (time.monotonic(), items)
                 _cache.move_to_end(key)
                 while len(_cache) > 128:

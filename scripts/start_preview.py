@@ -19,7 +19,7 @@ if not tunnel.exists():
     raise SystemExit("Cloudflare binary not found at " + str(tunnel))
 flags = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS
 env = os.environ.copy()
-env.update(APP_PASSWORD=password, REQUIRE_APP_PASSWORD="true", CINESIGNAL_PUBLIC_DEMO="1")
+env.update(APP_PASSWORD=password, REQUIRE_APP_PASSWORD="true")
 with open(ROOT / ".preview-server.log", "w", encoding="utf-8") as log:
     server = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8765"],
                               env=env, stdout=log, stderr=subprocess.STDOUT, creationflags=flags)

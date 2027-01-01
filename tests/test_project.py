@@ -3,8 +3,18 @@ import numpy as np
 from app.main import local_intent, search, validate_intent
 from app.embeddings import embed
 from app.lab import bpe_demo, gpt_demo
+from app.languages import detect_languages
+from app.live_catalog import build_query
 
 class ProjectTests(unittest.TestCase):
+    def test_language_preferences(self):
+        self.assertEqual(detect_languages("Hindi"), (["hin"], []))
+        self.assertEqual(detect_languages("Recent Japanese action movies without English"),
+                         (["jpn"], ["eng"]))
+        intent = local_intent("Hindi action movies")
+        self.assertEqual(intent["languages"], ["hin"])
+        self.assertIn('"hin"', build_query(intent))
+
     def test_intent_and_filters(self):
         intent = local_intent("Recent action TV shows without horror")
         self.assertEqual(intent["type"], "TV series")

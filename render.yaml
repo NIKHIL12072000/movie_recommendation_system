@@ -19,5 +19,3 @@ services:
         value: "true"
       - key: APP_PASSWORD
         sync: false
-      - key: CINESIGNAL_PUBLIC_DEMO
-        value: "1"

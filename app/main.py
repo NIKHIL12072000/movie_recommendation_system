@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from .live_catalog import fetch_catalog
+from .languages import detect_languages, label as language_label
 from .embeddings import embed, encoder_name, tokenize
 from .lab import bpe_demo, gpt_demo
 
@@ -66,6 +67,7 @@ class Query(BaseModel):
 
 def local_intent(text):
     lower = text.lower()
+    languages, exclude_languages = detect_languages(text)
     genres = [g for g in GENRES if g.lower() in lower or (g == "Sci-Fi" and any(w in lower for w in ["science fiction", "space", "sci fi"]))]
     excluded = [g for g in genres if re.search(r"(?:no|not|without|exclude|avoid)\s+" + re.escape(g.lower()), lower)]
     genres = [g for g in genres if g not in excluded]
@@ -74,7 +76,8 @@ def local_intent(text):
     recent = bool(re.search(r"\b(recent|new|newer|latest|modern)\b", lower))
     tone = "Light" if re.search(r"\b(light|lighthearted|fun|funny|feel-good|comedy|comedic)\b", lower) else "Intense" if re.search(r"\b(dark|intense|gritty|grim)\b", lower) else "Any"
     return {"type": kind, "genres": genres, "exclude_genres": excluded,
-            "min_year": int(year_match.group(1)) if year_match else date.today().year - 4 if recent else None, "tone": tone}
+            "min_year": int(year_match.group(1)) if year_match else date.today().year - 4 if recent else None,
+            "tone": tone, "languages": languages, "exclude_languages": exclude_languages}
 
 def validate_intent(raw, fallback):
     if not isinstance(raw, dict):
@@ -89,7 +92,8 @@ def validate_intent(raw, fallback):
     tone = raw.get("tone", fallback["tone"])
     if tone not in ["Light", "Intense", "Any"]:
         tone = fallback["tone"]
-    return {"type": kind, "min_year": year, "genres": genres("genres"), "exclude_genres": genres("exclude_genres"), "tone": tone}
+    return {"type": kind, "min_year": year, "genres": genres("genres"), "exclude_genres": genres("exclude_genres"),
+            "tone": tone, "languages": fallback["languages"], "exclude_languages": fallback["exclude_languages"]}
 
 async def interpret(text):
     fallback = local_intent(text)
@@ -120,7 +124,7 @@ async def interpret(text):
         return fallback, "Local parser · API unavailable"
 
 def search(text, intent, mode, items):
-    vectors = embed([f'{x["title"]}. {", ".join(x["genres"])}. {x["description"]}' for x in items]) if items else []
+    vectors = embed([f'{x["title"]}. {", ".join(x["genres"])}. {", ".join(x.get("languages", []))}. {x["description"]}' for x in items]) if items else []
     query_vector = embed([text])[0]
     similarities = vectors @ query_vector if items else []
     ranked = []
@@ -130,6 +134,10 @@ def search(text, intent, mode, items):
         if intent["min_year"] and item["year"] < intent["min_year"]:
             continue
         if set(intent["exclude_genres"]) & set(item["genres"]):
+            continue
+        if intent.get("languages") and not set(intent["languages"]) & set(item.get("language_codes", [])):
+            continue
+        if set(intent.get("exclude_languages", [])) & set(item.get("language_codes", [])):
             continue
         matched = [g for g in intent["genres"] if g in item["genres"]]
         description = item["description"].lower()
@@ -142,7 +150,9 @@ def search(text, intent, mode, items):
         ranked.append((score, {**item, "similarity": round(float(similarities[i]), 3),
                               "score": round(score, 3), "reason": reason}))
     ranked.sort(key=lambda x: x[0], reverse=True)
-    return {"query": text, "intent": intent, "mode": mode, "encoder": encoder_name(),
+    public_intent = {**intent, "language_names": [language_label(c) for c in intent.get("languages", [])],
+                     "excluded_language_names": [language_label(c) for c in intent.get("exclude_languages", [])]}
+    return {"query": text, "intent": public_intent, "mode": mode, "encoder": encoder_name(),
             "results": [x[1] for x in ranked[:6]], "candidate_count": len(ranked),
             "vector": [round(float(x), 4) for x in query_vector[:48]],
             "tokens": tokenize(text)[:32], "catalog_count": len(items),

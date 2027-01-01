@@ -21,6 +21,12 @@ Each new combination of requested genres, title type and release year queries Wi
 
 The recommendation flow uses the fetched metadata to generate MiniLM embeddings, apply filters and rank candidates. Wikidata descriptions are often short and may lack plot details. Tone estimates and semantic matches depend on the available metadata. Results link to Wikidata and, where an identifier exists, IMDb. The source is Wikidata; the app does not query IMDb directly.
 
+## Language preferences
+
+Enter a language name anywhere in a request, such as `Hindi`, `recent Hindi action movies` or `Japanese mystery series`. Multiple names select titles with any of those languages. Phrases such as `without English` exclude titles with English recorded.
+
+The app recognizes language names using ISO language data and queries Wikidata's original language and language of work fields. Results show recorded languages when available. Titles without matching language metadata are excluded when a language is requested. Dub and subtitle availability is outside the scope of these fields.
+
 If both query endpoints are unavailable, the app reports an error. There is no fixed title catalog or local data import in the recommendation flow. Wikidata structured data is available under CC0. See [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access/en) and [QLever](https://qlever.dev/wikidata).
 
 ## Concept lab
