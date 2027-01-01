@@ -48,16 +48,16 @@ function renderResults(data) {
   if (intent.min_year) tags.push(intent.min_year + '+');
   if (intent.exclude_genres.length) tags.push('No ' + intent.exclude_genres.join(', '));
   $('#resultContext').innerHTML = '<span>Interpreted as</span>' + tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('');
-  $('#catalogNote').textContent = data.verified_count
-    ? 'Local teaching catalog · ' + data.verified_count + ' of ' + data.catalog_count + ' titles checked against IMDb'
-    : 'Curated demo catalog · ' + data.catalog_count + ' titles with IMDb links';
+  $('#catalogNote').innerHTML = 'Live catalog · ' + data.catalog_count +
+    ' candidates from <a href="https://www.wikidata.org/" target="_blank" rel="noopener noreferrer">Wikidata</a>';
   $('#results').innerHTML = data.results.length ? data.results.map((r,i) =>
     '<article class="result-card">' + artwork(r,i) +
     '<div class="card-body"><div class="card-meta"><span>' + esc(r.type) + '</span><span>' + esc(r.year) + '</span></div>' +
     '<h3>' + esc(r.title) + '</h3><div class="card-genres">' + r.genres.map(g => '<span class="tag">' + esc(g) + '</span>').join('') + '</div>' +
     '<p class="reason">' + esc(r.reason) + '</p></div>' +
     '<div class="card-side"><span class="score">' + Number(r.similarity).toFixed(2) + ' sim.</span>' +
-    '<a class="imdb-link" href="https://www.imdb.com/title/' + esc(r.id) + '/" target="_blank" rel="noopener noreferrer">IMDb ' + icon('external') + '</a></div></article>'
+    (r.imdb_id ? '<a class="imdb-link" href="https://www.imdb.com/title/' + esc(r.imdb_id) + '/" target="_blank" rel="noopener noreferrer">IMDb ' + icon('external') + '</a>' : '') +
+    '<a class="imdb-link" href="' + esc(r.source_url) + '" target="_blank" rel="noopener noreferrer">Wikidata ' + icon('external') + '</a></div></article>'
   ).join('') : '<div class="empty">No catalog titles match these filters. Try a broader request.</div>';
 }
 
@@ -82,6 +82,7 @@ function pipeline() {
   const steps = [
     ['mic','#f3bc69','Speech to text','Browser speech recognition converts voice into editable text.'],
     ['layers','#d2a0dc','Python + FastAPI',current.mode === 'Omnix agent' ? 'The API receives text. The Omnix agent extracts viewing preferences.' : 'The API receives text and interprets viewing preferences.'],
+    ['grid','#77c8cf','Fetch Wikidata','A live query retrieves movie and TV metadata. Recent queries are cached for five minutes.'],
     ['text','#b5a1ff','Tokenise & embed','The encoder turns text into tokens and a 384-dimensional vector.'],
     ['search','#77c8cf','Semantic search','Compare the request with catalog vectors and apply filters.'],
     ['film','#69d4aa','Rank recommendations','Return the closest catalog titles with their metadata.']
@@ -170,7 +171,7 @@ function gpt() {
 }
 
 function apiLab() {
-  const response = {mode:current.mode, encoder:current.encoder, intent:current.intent,
+  const response = {mode:current.mode, source:current.source, encoder:current.encoder, intent:current.intent,
     results:current.results.slice(0,2).map(r => ({title:r.title, year:r.year, similarity:r.similarity}))};
   return '<h3 class="lab-title">Python + FastAPI</h3><p class="lab-note">The browser sends JSON to a Python endpoint. FastAPI validates the request and returns ranked catalog data.</p>' +
     '<div class="lab-label">POST /api/recommend · request</div><pre class="code-box">' +
@@ -204,7 +205,7 @@ async function submitQuery() {
     renderResults(data); renderLab(); refreshLab(text);
     $('#inputStatus').textContent = 'Request processed · ' + data.mode + ' · ' + data.candidate_count + ' candidates';
   } catch (e) {
-    $('#inputStatus').textContent = 'Search failed. Check the server connection and try again.';
+    $('#inputStatus').textContent = 'Live search is unavailable. Please try again shortly.';
   } finally {
     if (ticket === searchRequest) {
       $('#searchBtn').disabled = false; $('#searchBtn').innerHTML = 'Find recommendations ' + icon('arrow');
@@ -273,8 +274,8 @@ async function init() {
     renderResults(data); renderLab(); refreshLab(data.query);
     $('#systemStatus').textContent = 'System online';
   } catch (e) {
-    $('#systemStatus').textContent = 'Offline';
-    $('#results').innerHTML = '<div class="empty">Unable to load the catalog. Start the FastAPI server and refresh.</div>';
+    $('#systemStatus').textContent = 'Search unavailable';
+    $('#results').innerHTML = '<div class="empty">Live catalog could not be loaded. Submit a request to try again.</div>';
   }
 }
 init();

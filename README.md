@@ -1,54 +1,39 @@
 # CineSignal
 
-A local teaching website for voice-to-movie recommendations. Speak or type a request, inspect its interpretation, and explore the recommendation pipeline in the interactive concept lab.
-
-See [DEPLOY.md](DEPLOY.md) for the protected preview, local startup, and permanent Render deployment.
+CineSignal turns voice or text requests into movie and TV recommendations. The concept lab explains the retrieval pipeline and a small educational GPT.
 
 ## Run locally
 
-Python 3.11 or newer is recommended. In PowerShell, from this directory
+In PowerShell from this directory
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe scripts/setup_models.py
-.\.venv\Scripts\python.exe scripts/import_imdb.py
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. The model download is about 23 MB. The optional IMDb verification streams a much larger official dataset and may take several minutes. Without it, the site uses its curated teaching catalog and labels the verification status accordingly. Without the encoder files, it uses a clearly labeled concept-hash fallback.
+Open http://127.0.0.1:8000. Copy `.env.example` to `.env` and set `OMNIX_API_KEY` for AI preference extraction. The local parser handles requests when the key or service is unavailable. Keep the key on the server.
 
-The supplied Omnix key is in the local `.env` file, which is excluded by `.gitignore`. For a fresh checkout, copy `.env.example` to `.env` and set `OMNIX_API_KEY`. The backend calls the configured Omnix agent through the OpenAI-compatible chat completions endpoint. If the service is unavailable, the UI reports that the local parser was used. Keep the key private and rotate it if it has been exposed.
+## Live catalog
 
-## How it works
+Each new combination of requested genres, title type and release year queries Wikidata through the OpenLink public SPARQL endpoint. The app retrieves titles, dates, genres, short descriptions and IMDb IDs where available. Results are cached in memory for five minutes. QLever and the official Wikidata query endpoint are tried if the first endpoint fails. Set `WIKIDATA_QUERY_URL` to use a different compatible SPARQL endpoint.
 
-1. Browser speech recognition produces an editable transcript. Typed input works in any modern browser.
-2. FastAPI accepts the request. Omnix extracts title type, genres, exclusions, release window, and tone. A local parser handles service failures.
-3. MiniLM runs locally through ONNX Runtime. It encodes the query and catalog descriptions into normalized 384-dimensional vectors.
-4. The backend applies explicit filters and ranks titles using cosine similarity, genre overlap, and a small heuristic tone adjustment.
-5. The page displays catalog-backed results with IMDb links and explanations.
+The recommendation flow uses the fetched metadata to generate MiniLM embeddings, apply filters and rank candidates. Wikidata descriptions are often short and may lack plot details. Tone estimates and semantic matches depend on the available metadata. Results link to Wikidata and, where an identifier exists, IMDb. The source is Wikidata; the app does not query IMDb directly.
 
-The catalog contains 33 curated titles. The verification script checks title metadata against IMDb's official non-commercial dataset and stores the result under `data/local/`. Descriptions are original teaching summaries. The site is intended for private classroom demonstrations. Review [IMDb's usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) before sharing or deploying it. Commercial use or broader publication requires appropriate licensing.
+If both query endpoints are unavailable, the app reports an error. There is no fixed title catalog or local data import in the recommendation flow. Wikidata structured data is available under CC0. See [Wikidata data access](https://www.wikidata.org/wiki/Wikidata:Data_access/en) and [QLever](https://qlever.dev/wikidata).
 
-## Present the concept lab
+## Concept lab
 
 - **Pipeline** shows the path from speech and FastAPI through retrieval and ranking.
-- **Vectors** displays actual query-vector components and cosine similarities from the encoder.
-- **BPE** steps through byte-pair merges learned from a small teaching corpus and displays the encoder's own tokenisation separately.
-- **Attention** shows the causal attention matrix and sinusoidal positional values from the educational transformer.
-- **GPT** lets you inspect transformer stages, load a teaching prompt, and append predicted tokens. The small, single-block GPT is trained from scratch in NumPy on a tiny corpus. Its predictions are educational and it does not rank the movie catalog.
-- **API** shows a sample of the actual FastAPI request and response.
+- **Vectors** displays query vector components and cosine similarity.
+- **BPE** steps through merges learned from a small teaching corpus and shows the encoder tokens.
+- **Attention** displays causal attention and positional values from the teaching transformer.
+- **GPT** lets you inspect transformer stages and append predicted tokens. The small NumPy model is trained on a teaching corpus and is separate from retrieval.
+- **API** shows the request and selected response fields.
 
-The educational model trains on the first lab request, which can take a few seconds. Its vocabulary is limited to the teaching corpus. Source code lives in `app/lab.py`.
+Browser speech recognition depends on browser support and may send audio to the browser vendor's service. Text input is available as a fallback.
 
-## Privacy and browser support
+## Deployment
 
-Microphone support depends on the browser's Web Speech API. Chrome and Edge are good starting points. The browser may send audio to its speech recognition service. The app does not store raw audio. Text submitted for recommendations is sent to Omnix when configured. Use the text field if microphone access is unavailable or you prefer typing.
-
-## Tests
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-The tests cover request interpretation, filtering, vector shape, BPE merges, and causal attention. They run locally without calling Omnix.
+See [DEPLOY.md](DEPLOY.md) for Render and preview setup. The server needs outbound HTTPS access to Wikidata, the query endpoint and Omnix when configured.

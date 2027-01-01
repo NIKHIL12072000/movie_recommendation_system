@@ -1,5 +1,4 @@
 from datetime import date
-from functools import lru_cache
 from pathlib import Path
 import json
 import os
@@ -15,7 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from .catalog import get_catalog
+from .live_catalog import fetch_catalog
 from .embeddings import embed, encoder_name, tokenize
 from .lab import bpe_demo, gpt_demo
 
@@ -64,12 +63,6 @@ DEFAULT = "Light action thriller that is recent, not old."
 
 class Query(BaseModel):
     text: str = Field(min_length=1, max_length=500)
-
-@lru_cache(maxsize=1)
-def catalog_index():
-    items = get_catalog()
-    vectors = embed([f'{x["title"]}. {", ".join(x["genres"])}. {x["description"]}' for x in items])
-    return items, vectors
 
 def local_intent(text):
     lower = text.lower()
@@ -126,10 +119,10 @@ async def interpret(text):
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
         return fallback, "Local parser · API unavailable"
 
-def search(text, intent, mode):
-    items, vectors = catalog_index()
+def search(text, intent, mode, items):
+    vectors = embed([f'{x["title"]}. {", ".join(x["genres"])}. {x["description"]}' for x in items]) if items else []
     query_vector = embed([text])[0]
-    similarities = vectors @ query_vector
+    similarities = vectors @ query_vector if items else []
     ranked = []
     for i, item in enumerate(items):
         if intent["type"] != "Any" and item["type"] != intent["type"]:
@@ -153,11 +146,18 @@ def search(text, intent, mode):
             "results": [x[1] for x in ranked[:6]], "candidate_count": len(ranked),
             "vector": [round(float(x), 4) for x in query_vector[:48]],
             "tokens": tokenize(text)[:32], "catalog_count": len(items),
-            "verified_count": sum(bool(x.get("verified")) for x in items)}
+            "source": "Wikidata", "source_url": "https://www.wikidata.org/"}
+
+async def live_search(text, intent, mode):
+    try:
+        items = await fetch_catalog(intent)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    return search(text, intent, mode, items)
 
 @app.get("/api/demo")
-def demo():
-    return search(DEFAULT, local_intent(DEFAULT), "Local preview")
+async def demo():
+    return await live_search(DEFAULT, local_intent(DEFAULT), "Live preview")
 
 @app.post("/api/recommend")
 async def recommend(request: Query):
@@ -165,7 +165,7 @@ async def recommend(request: Query):
     if not text:
         raise HTTPException(400, "Enter a viewing request.")
     intent, mode = await interpret(text)
-    return search(text, intent, mode)
+    return await live_search(text, intent, mode)
 
 @app.post("/api/lab")
 def lab(request: Query):
@@ -175,6 +175,6 @@ def lab(request: Query):
 @app.get("/api/status")
 def status():
     return {"encoder": encoder_name(), "agent_configured": bool(os.getenv("OMNIX_API_KEY")),
-            "catalog": "IMDb verified locally" if (ROOT / "data/local/verified.json").exists() else "Curated teaching catalog"}
+            "catalog": "Live Wikidata via SPARQL"}
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")

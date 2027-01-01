@@ -4,7 +4,7 @@
 
 The protected preview uses a Cloudflare Quick Tunnel to the local computer. Its current address is in `.preview-url`, and the password is in `.preview-password`. Use username `cinesignal` when the browser asks for credentials.
 
-The link works only while the preview server, tunnel, and computer remain running. A new tunnel may receive a different address. The preview uses the curated teaching catalog and requires a password. Recommendation calls are rate limited.
+The link works only while the preview server, tunnel, and computer remain running. A new tunnel may receive a different address. The preview requires a password and queries Wikidata for live catalog data. Recommendation calls are rate limited.
 
 To stop the preview in PowerShell, run
 
@@ -29,6 +29,6 @@ Open http://127.0.0.1:8000. If the environment has not been set up, follow the i
 3. Render reads `render.yaml`. Enter your Omnix key as `OMNIX_API_KEY` and choose a strong `APP_PASSWORD` when prompted.
 4. Deploy the Blueprint. Render will assign an HTTPS service URL. Sign in with username `cinesignal` and the password you configured.
 
-The Blueprint selects the free web-service plan. Check the current plan limits before deploying. The build downloads the MiniLM model, so the first build may take several minutes. The deployment uses the curated catalog and does not import IMDb's non-commercial dataset. Review [IMDb's terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) before sharing or publishing catalog content.
+The Blueprint selects the free web-service plan. Check the current plan limits before deploying. The build downloads the MiniLM model, so the first build may take several minutes. The deployment queries Wikidata at runtime and does not import IMDb's non-commercial dataset.
 
 The Omnix key belongs in the hosting service's secret environment variables. Never commit it. Rotate the key previously shared in chat before deploying.

@@ -10,7 +10,13 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(intent["type"], "TV series")
         self.assertIn("Action", intent["genres"])
         self.assertIn("Horror", intent["exclude_genres"])
-        data = search("Recent action TV shows without horror", intent, "Test")
+        candidates = [
+            {"id": "Q1", "title": "Example series", "year": 2025, "type": "TV series",
+             "genres": ["Action"], "description": "A fictional action series."},
+            {"id": "Q2", "title": "Example horror series", "year": 2025, "type": "TV series",
+             "genres": ["Action", "Horror"], "description": "A fictional horror series."},
+        ]
+        data = search("Recent action TV shows without horror", intent, "Test", candidates)
         self.assertTrue(all(x["type"] == "TV series" for x in data["results"]))
         self.assertTrue(all("Horror" not in x["genres"] for x in data["results"]))
 
